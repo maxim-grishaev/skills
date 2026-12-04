@@ -32,7 +32,7 @@ Sources: <ticket, design doc, copies in S>
 ## Timeline
 
 - <timestamp> user: "<request, short quote>". <What you dispatched: agent, brief file.>
-- <timestamp> &<name> done: <result in one or two lines, marked seen/inferred, on what>. <Next step.>
+- <timestamp> &<name> ask|done|info: <its digest, verbatim>. <What you routed, if anything.>
 - <timestamp> DECISION (user | Lead): <what>.
 - <timestamp> CORRECTION: <what was wrong, who found it, what changes>.
 ```
@@ -45,7 +45,7 @@ The machine-readable state that `moe-lead.py` reads and writes; edit it only thr
 
 ## Message log: `logs/messages.jsonl`
 
-Append-only, one JSON object per line. Every send through the scripts (`moe-agent.py tell` and `tell-lead`; a Lead verb that sends works the same) adds one line per attempt, so a failed try and its retry are two lines. Fields: `time`, `from` (agent name, or `lead`), `to` (agent name, or `lead`), `toThread`, `kind` (`tell`, `tell-lead`, `done`), `topic` (the topic part of the agent's name, or null), `commit` (null until a chain message carries one), `mode` (`queue` or `steer`), `attempt` (1 or 2), `first` (the message's first line), `delivery` (`sent`, `queued` or `failed`), then `messageId` (bb's queued-message ID) or `error`. `delivery` is bb's acceptance, not proof that the target has read it: a queued message is dispatched when the target is free. Read it to see what was sent, to whom, and whether bb took it.
+Append-only, one JSON object per line. Every send through the scripts (`moe-agent.py tell` and `tell-lead`; a Lead verb that sends works the same) adds one line per attempt, so a failed try and its retry are two lines. Fields: `time`, `from` (agent name, or `lead`), `to` (agent name, or `lead`), `toThread`, `kind` (`tell`; for a digest to the Lead `tell-lead`, `ask` or `done`; for a chain message its kind), `topic` (the topic part of the agent's name, or null), `commit` (null until a chain message carries one), `mode` (`queue` or `steer`), `attempt` (1 or 2), `first` (the message's first line), `delivery` (`sent`, `queued` or `failed`), then `messageId` (bb's queued-message ID) or `error`. `delivery` is bb's acceptance, not proof that the target has read it: a queued message is dispatched when the target is free. Read it to see what was sent, to whom, and whether bb took it.
 
 ## Usage snapshot: `logs/usage.json`
 

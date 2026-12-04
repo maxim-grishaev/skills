@@ -14,8 +14,9 @@ from moelib import team as teamlib
 from moelib import templates
 from moelib.runtime import BbError
 
-MAX_LINES = 8
+MAX_LINES = 8  # a short message from the Lead to an agent
 MAX_CHARS = 1200
+DIGEST_GUIDELINE = 200  # characters: a guideline for the one line an agent sends the Lead, not a limit
 ATTEMPTS = 2  # one try and one retry
 
 
@@ -32,19 +33,29 @@ def topic_of(name):
     return name.split("__")[0] if name and "__" in name else None
 
 
-def check_short(text):
-    """Return an error text when `text` is too long for a message to the Lead, else None."""
-    lines = text.count("\n") + 1
-    if lines > MAX_LINES or len(text) > MAX_CHARS:
-        return ("message too long: %d lines, %d characters (limit %d lines, %d characters). Put the "
-                "detail in a report under S/reports/ and send its path with the verdict."
-                % (lines, len(text), MAX_LINES, MAX_CHARS))
+def check_digest(text):
+    """Return an error text when `text` is not a one-line digest for the Lead, else None."""
+    if not text.strip():
+        return "empty digest: say in one line what the user should look at"
+    lines = text.strip().splitlines()
+    if len(lines) > 1:
+        return ("the digest is one line, not %d: the user reads the detail in your own thread. "
+                "Put anything longer in a report under S/reports/ and read it there."
+                % len(lines))
     return None
 
 
-def with_sender_line(sender_name, body, done=False):
-    ref = "common/sender-line-done" if done else "common/sender-line"
-    return templates.render(ref, agent_name=sender_name) + "\n\n" + body
+def digest_warning(text):
+    """A warning when `text` is longer than the guideline, else None. The digest is still sent."""
+    n = len(text.strip())
+    if n > DIGEST_GUIDELINE:
+        return ("the digest is %d characters; the guideline is about %d. Sent anyway: shorter is "
+                "easier on the user, who reads the detail in your own thread." % (n, DIGEST_GUIDELINE))
+    return None
+
+
+def with_sender_line(sender_name, body):
+    return templates.render("common/sender-line", agent_name=sender_name) + "\n\n" + body
 
 
 def send(runtime, root, *, sender, to, to_thread, text, body=None, kind=None,

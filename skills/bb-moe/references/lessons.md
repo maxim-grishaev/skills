@@ -21,8 +21,8 @@ Each rule here came from something that went wrong, or nearly did, in real coord
 
 - **Dead threads that looked like bugs.** Several agent threads died at once. The cause was an account spend limit; another time, a provider outage.
    Rule: read a failed thread's own error before you react: `moe-lead.py show <name>`, `moe-lead.py log <name>`. Check whether it already resumed by itself. Once the limit or outage is over, run `moe-lead.py retry <name>`. After 3 failed retries the script refuses, and the user decides.
-- **Cut-short reports.** Long final answers arrive cut short in the parent's notification.
-   Rule: agents send the Lead the verdict in about 5 lines and keep the rest in a report under `S/reports/`. Read the report, or `moe-lead.py output <name>`, when a decision needs more.
+- **The Lead as a relay.** The Lead read agents' reports, wrote digests of them and relayed their questions. That filled its context, the user read everything twice, and each retelling lost detail and the marking of who checked what.
+   Rule: the Lead reads no report and relays nothing. Agents tell it one line with a link to their thread (`tell-lead`), and the user reads and answers in the source thread. The Lead answers only what it already knows; the rest it routes to an expert, an existing one before a new one.
 - **A permission nobody could approve.** An in-process helper's push was refused, and the user had no thread to approve it in. The same push, run as a visible sub-thread, went through.
    Rule: delegated work runs in sub-threads. Report a refusal with the exact command; never work around it.
 - **Directory drift.** The Lead's shell stayed in another directory after a `cd`. Later commands ran in the wrong place. An agent's failed in-place `sed` did the same.
@@ -33,11 +33,10 @@ Each rule here came from something that went wrong, or nearly did, in real coord
 ## Cost
 
 - **Where the tokens went.** One session tree was measured:
-   - The Lead ran on the most expensive model and used 48% of the cost. Its average context was about 240k tokens.
    - Calls above 200k context were 61% of the total.
    - An agent resumed more than an hour after its last call rewrites its whole context into the prompt cache. That was 19% of the total. Three of those resumes missed the hour by 5 to 12 minutes.
    - Sub-agents for small fetches, and one-line "waiting" turns, cost almost nothing.
-   Rule: keep the Lead's context small. If a wait will end near the hour, check back before the hour. Compact an agent with a large context before a long idle.
+   Rule: if a wait will end near the hour, check back before the hour. Compact an agent with a large context before a long idle.
 
 - **Reuse topic agents.** Spawn a new agent only for a topic not handled before. Later rounds on a topic go to its existing agents. Compact a long agent and resume a stale one; do not replace either.
 

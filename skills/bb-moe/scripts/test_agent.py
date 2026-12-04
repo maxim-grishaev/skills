@@ -76,41 +76,58 @@ class AgentCliTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
 
     # tell-lead
-    def test_tell_lead_goes_to_the_lead_without_a_thread_argument(self):
-        code, out, err = self.run_agent(["tell-lead"], "verdict: ok\n")
+    def test_tell_lead_sends_a_one_line_digest_that_links_the_senders_thread(self):
+        code, out, err = self.run_agent(["tell-lead", "staging is down"], "")
         self.assertEqual(code, 0, err)
         self.assertEqual(self.rt.sent[0][0], "thr_lead")
-        self.assertEqual(self.rt.sent[0][1], "From `&t__build`.\n\nverdict: ok")
+        self.assertEqual(self.rt.sent[0][1], "@thread:thr_b `&t__build` staging is down")
         self.assertEqual(self.log()[0]["kind"], "tell-lead")
-        self.assertNotIn("final answer", out)
+        self.assertIn("delivered to the Lead", out)
 
-    def test_tell_lead_done_marks_it_and_echoes_the_text(self):
-        code, out, _ = self.run_agent(["tell-lead", "--done"], "verdict: done\nmore\n")
+    def test_tell_lead_ask_and_done_mark_the_digest_and_the_log(self):
+        self.run_agent(["tell-lead", "--ask", "need a test account"], "")
+        self.run_agent(["tell-lead", "--done", "built, report in S/reports/t__build-01.md"], "")
+        self.assertEqual(self.rt.sent[0][1], "@thread:thr_b `&t__build` \u2753 need a test account")
+        self.assertEqual(self.rt.sent[1][1],
+                         "@thread:thr_b `&t__build` \u2705 built, report in S/reports/t__build-01.md")
+        self.assertEqual([r["kind"] for r in self.log()], ["ask", "done"])
+
+    def test_tell_lead_ask_and_done_exclude_each_other(self):
+        code, _, err = self.run_agent(["tell-lead", "--ask", "--done", "x"], "")
+        self.assertEqual(code, 2)
+        self.assertEqual(self.rt.sent, [])
+
+    def test_tell_lead_needs_a_digest_and_reads_no_stdin(self):
+        code, _, err = self.run_agent(["tell-lead"], "a body\n")
+        self.assertEqual(code, 2)
+        self.assertIn("digest", err)
+        self.assertEqual(self.rt.sent, [])
+
+    def test_tell_lead_refuses_an_empty_or_multi_line_digest(self):
+        code, _, err = self.run_agent(["tell-lead", "  "], "")
+        self.assertEqual(code, 2)
+        self.assertIn("empty digest", err)
+        code, _, err = self.run_agent(["tell-lead", "line one\rline two"], "")
+        self.assertEqual(code, 2)
+        self.assertIn("one line, not 2", err)
+        self.assertIn("your own thread", err)
+        self.assertEqual(self.rt.sent, [])
+
+    def test_a_digest_over_200_characters_is_sent_with_a_warning(self):
+        code, _, err = self.run_agent(["tell-lead", "x" * messaging.DIGEST_GUIDELINE], "")
+        self.assertEqual((code, err), (0, ""))
+        long_digest = "x" * (messaging.DIGEST_GUIDELINE + 50)
+        code, _, err = self.run_agent(["tell-lead", long_digest], "")
         self.assertEqual(code, 0)
-        self.assertTrue(self.rt.sent[0][1].startswith("From `&t__build`, final answer.\n\n"))
-        self.assertTrue(out.rstrip().endswith("verdict: done\nmore"))
-        self.assertEqual(self.log()[0]["kind"], "done")
-
-    def test_tell_lead_accepts_8_lines_and_refuses_9(self):
-        eight = "\n".join("line %d" % i for i in range(8)) + "\n"
-        self.assertEqual(self.run_agent(["tell-lead"], eight)[0], 0)
-        nine = "\n".join("line %d" % i for i in range(9)) + "\n"
-        code, _, err = self.run_agent(["tell-lead"], nine)
-        self.assertEqual(code, 2)
-        self.assertIn("9 lines", err)
-        self.assertIn("S/reports", err)
-        self.assertEqual(len(self.rt.sent), 1)
-
-    def test_tell_lead_refuses_more_than_1200_characters(self):
-        self.assertEqual(self.run_agent(["tell-lead"], "x" * 1200 + "\n")[0], 0)
-        code, _, err = self.run_agent(["tell-lead"], "x" * 1201 + "\n")
-        self.assertEqual(code, 2)
-        self.assertIn("1201 characters", err)
+        self.assertIn("250 characters", err)
+        self.assertIn("guideline", err)
+        self.assertEqual(len(self.rt.sent), 2)
+        self.assertTrue(self.rt.sent[1][1].endswith(long_digest))
 
     # delivery
     def test_a_failed_answer_is_retried_once_then_exits_1_not_delivered(self):
         self.rt.tell_script = [bb_failure("busy", "try later"), bb_failure("busy", "try later")]
-        code, _, err = self.run_agent(["tell-lead"])
+        code, _, err = self.run_agent(["tell-lead", "digest"], "")
         self.assertEqual(code, 1)
         self.assertIn("NOT delivered", err)
         self.assertIn("try later", err)
@@ -339,7 +356,7 @@ class ChainTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual(self.rt.sent[0][0], "thr_lead")
         text = self.sent_text()
-        self.assertIn("Hand-off for `&t2__reviewer`, which is not spawned yet.", text)
+        self.assertIn("@thread:thr_q Hand-off for `&t2__reviewer`, which is not spawned yet.", text)
         self.assertTrue(text.endswith("t QA PASSED, commit %s on branch b, base %s, builder &t__build "
                                       "(thr_b)" % (self.sha, self.base)))
         self.assertIn("waiting for Lead on &t2__reviewer", out)
@@ -430,6 +447,7 @@ class ChainTest(unittest.TestCase):
             ("thr_q", ["tell", "t2__reviewer", "--kind", "qa-passed", "--branch", "b", "--base", self.base,
                        "--topic", "t", "--builder", "thr_b"] + shas, ""),
             ("thr_butler", ["compact-lead"], ""),
+            ("thr_b", ["tell-lead", "digest"], ""),
         ]
         for thread, argv, stdin in flow:
             self.as_thread(thread)
@@ -440,7 +458,7 @@ class ChainTest(unittest.TestCase):
         self.assertEqual(self.run_agent(["compact-lead"])[0], 1)
         in_groups = lambda refs: {r for r in refs if r.split("/")[0] in ("chain", "lead")}
         self.assertEqual(in_groups(templates.RENDERED), in_groups(templates.all_refs()))
-        self.assertEqual(len(in_groups(templates.all_refs())), 13)
+        self.assertEqual(len(in_groups(templates.all_refs())), 14)
 
 
 if __name__ == "__main__":

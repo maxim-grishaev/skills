@@ -2,10 +2,10 @@
 """Messages and lookups for bb-moe agents.
 
 `tell <name>` sends a message to another agent; `tell <name> --kind K` sends one of
-the review chain's fixed messages (templates/chain/). `tell-lead` sends one to the
-Lead; `--done` marks your final answer. `who` shows the team. `compact-lead` is
-for &butler. Each message body comes from stdin, through a quoted heredoc. Run each
-call as one plain command.
+the review chain's fixed messages (templates/chain/). `tell-lead` sends the Lead one
+line, a digest, with a link to your thread: the user reads the detail there. `who`
+shows the team. `compact-lead` is for &butler. A `tell` body comes from stdin, through
+a quoted heredoc. Run each call as one plain command.
 
 The team registry is found from this thread's parent (the Lead); `--root S`
 overrides that. Python 3 standard library only.
@@ -29,9 +29,9 @@ examples:
   ready for QA: <what changed>
   EOF
 
-  moe-agent.py tell-lead --done <<'EOF'
-  <verdict first, at most 8 lines or 1200 characters; the rest goes in a report under S/reports/>
-  EOF
+  moe-agent.py tell-lead --ask 'staging login refused: I need a test account'
+
+  moe-agent.py tell-lead --done 'CSV export built and checked, report in S/reports/csv__build-01.md'
 
   moe-agent.py tell auth__qa --kind ready-for-qa --summary 'CSV export, 4 files'
 
@@ -39,8 +39,9 @@ examples:
 
   moe-agent.py who auth__qa
 
-The body comes only from stdin, through a quoted heredoc (<<'EOF'): inside
+A `tell` body comes only from stdin, through a quoted heredoc (<<'EOF'): inside
 double quotes the shell runs backticks and $(...) before the script sees them.
+`tell-lead` takes its one line as an argument, in single quotes.
 A --kind message has no free body (except main-qa-failed: the defects) and sends
 nothing when a flag is missing or a commit is unknown.
 """
@@ -78,8 +79,8 @@ def _kinds_text():
     return "\n".join(lines)
 
 
-def _deliver(rt, ctx, to, to_thread, body, kind, mode, done=False, **more):
-    text = messaging.with_sender_line(ctx.name, body, done=done)
+def _deliver(rt, ctx, to, to_thread, body, kind, mode, **more):
+    text = messaging.with_sender_line(ctx.name, body)
     return messaging.send(rt, ctx.root, sender=ctx.name, to=to, to_thread=to_thread, text=text,
                           body=body, kind=kind, mode=mode, **more)
 
@@ -146,7 +147,8 @@ def _forward_unspawned(rt, ctx, name, kind, message, commit):
     lead = ctx.team.get("lead", {}).get("thread")
     if not lead:
         raise Failure("%s has no Lead recorded" % teamlib.team_path(ctx.root))
-    body = templates.render("lead/handoff-unspawned", next=name, message=message)
+    body = templates.render("lead/handoff-unspawned", thread=ctx.me.get("thread"), next=name,
+                            message=message)
     result = _deliver(rt, ctx, "lead", lead, body, "handoff-unspawned", "queue", commit=commit,
                       extra={"forKind": kind, "next": name})
     _report(result, "the Lead", lead)
@@ -160,17 +162,21 @@ def cmd_tell_lead(args, rt):
     lead = ctx.team.get("lead", {}).get("thread")
     if not lead:
         raise Failure("%s has no Lead recorded" % teamlib.team_path(ctx.root))
-    body = read_stdin_body("message")
-    too_long = messaging.check_short(body)
-    if too_long:
-        raise Failure(too_long)
-    result = _deliver(rt, ctx, "lead", lead, body, "done" if args.done else "tell-lead", "queue",
-                      done=args.done)
+    digest = args.digest.strip()
+    problem = messaging.check_digest(digest)
+    if problem:
+        raise Failure(problem)
+    long_digest = messaging.digest_warning(digest)
+    marker = "\u2753 " if args.ask else "\u2705 " if args.done else ""
+    text = templates.render("lead/digest", thread=ctx.me.get("thread"), agent_name=ctx.name,
+                            marker=marker, digest=digest)
+    kind = "ask" if args.ask else "done" if args.done else "tell-lead"
+    result = messaging.send(rt, ctx.root, sender=ctx.name, to="lead", to_thread=lead, text=text,
+                            body=text, kind=kind, mode="queue")
     print("delivered to the Lead (%s): %s%s" % (lead, result["delivery"],
                                                ", id " + result["id"] if result["id"] else ""))
-    if args.done:
-        print("Your final answer, the same text:")
-        print(body)
+    if long_digest:
+        print("warning: " + long_digest, file=sys.stderr)
     return 0
 
 
@@ -262,12 +268,20 @@ def build_parser():
         t.add_argument("--" + flag, help="with --kind: " + messaging.FIELD_HELP[flag])
     t.set_defaults(func=cmd_tell)
 
-    tl = sub.add_parser("tell-lead", parents=[root], help="send a message to the Lead",
-                        description="Send the body on stdin to the Lead, queued, with a sender line. "
-                                    "More than 8 lines or 1200 characters is refused: put the detail "
-                                    "in S/reports/ and send its path with the verdict.")
-    tl.add_argument("--done", action="store_true",
-                    help="this is your final answer; the text is echoed for your own final answer")
+    tl = sub.add_parser("tell-lead", parents=[root], help="send the Lead a one-line digest",
+                        description="Send the Lead one line, queued. The message links your thread "
+                                    "(@thread:<id>) and carries your digest; nothing else goes to the "
+                                    "Lead. The user clicks through and reads the detail in your own "
+                                    "thread, or in a report whose path you put in the digest. More than "
+                                    "one line is required; about %d characters is the guideline, and a longer digest is "
+                                    "sent with a warning." % messaging.DIGEST_GUIDELINE)
+    tl.add_argument("digest", help="one line, in single quotes: what the user should look at")
+    mark = tl.add_mutually_exclusive_group()
+    mark.add_argument("--ask", action="store_true",
+                      help="a question or a problem: the user is needed in your thread (marked with a "
+                           "question mark)")
+    mark.add_argument("--done", action="store_true",
+                      help="your job, or your brief's round, is done (marked with a check mark)")
     tl.set_defaults(func=cmd_tell_lead)
 
     c = sub.add_parser("compact-lead", parents=[root], help="compact the Lead (&butler only)",

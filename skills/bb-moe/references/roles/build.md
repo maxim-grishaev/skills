@@ -23,8 +23,8 @@ You implement one topic in your own worktree. QA, the reviewer and (in a full jo
 
 ## Decisions and scope
 
-- You make a decision that needs an ADR (test: `R/adr.md`)? Full job: draft the ADR and discuss it with `&architect`, by `R/adr.md`; the architect has the final word, and you follow its version. Light job: stop and tell the Lead. The user may resolve the decision, or move the job to full; then you draft it as in a full job, and the architect decides.
+- You make a decision that needs an ADR (test: `R/adr.md`)? Full job: draft the ADR and discuss it with `&architect`, by `R/adr.md`; the architect has the final word, and you follow its version. Light job: stop and ask the user in your own thread whether the decision can be settled without an ADR or the job moves to full. Put the user's choice in your digest to the Lead. On full, draft it as in a full job, and the architect decides.
 
 ## Final answer
 
-Verdict first, then the shape your brief asks for: commit SHAs, check results, open points, what you started and stopped.
+Verdict first, then the shape your brief asks for: commit SHAs, check results, open points, what you started and stopped. Then the digest to the Lead (`R/roles/common.md`, "Reaching the Lead").

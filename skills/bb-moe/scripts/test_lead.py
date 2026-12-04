@@ -112,8 +112,8 @@ class BriefTest(LeadTest):
         self.assertFalse(os.path.exists(os.path.join(self.root, "briefs")))
         self.assertEqual(self.rt.spawned, [])
 
-    def test_dry_run_for_each_of_the_12_roles_renders_and_spawns_nothing(self):
-        self.assertEqual(len(brieflib.ROLES), 12)
+    def test_dry_run_for_each_of_the_13_roles_renders_and_spawns_nothing(self):
+        self.assertEqual(len(brieflib.ROLES), 13)
         for role in brieflib.ROLES:
             flags = ["--name", "t__" + role, "--role", role, "--task", "do " + role]
             if role == "scout":
@@ -142,7 +142,7 @@ class BriefTest(LeadTest):
                                     files=files, root_path=self.root,
                                     weight=brieflib.NO_WEIGHT)
         self.assertTrue(text.startswith(expected + "\n\n"))
-        self.assertIn("moe-agent.py tell-lead`", expected)
+        self.assertIn("moe-agent.py tell-lead [--ask|--done]", expected)
         self.assertNotIn("bb thread tell", text)
 
     def test_builder_gets_a_new_worktree_from_the_leads_head(self):
@@ -421,6 +421,33 @@ class VerbTest(LeadTest):
         self.assertIn("active", qa)
         self.assertFalse(self.flagged(out, "x__qa"))
         self.assertIn("Lead context: 50000 of 200000 tokens (25%)", out)
+
+    def test_status_shows_each_agents_role_and_task_for_routing(self):
+        self.idle_children(self.build, self.qa)
+        code, out, err = self.run_lead(["status"], "")
+        self.assertEqual(code, 0, err)
+        header = out.splitlines()[0].split()
+        self.assertEqual(header[:4], ["agent", "thread", "role", "task"])
+        build = next(l for l in out.splitlines() if l.startswith("&x__build"))
+        self.assertIn(" build ", build)
+
+    def test_status_cuts_a_long_task_at_40_characters_and_keeps_a_stray_threads_row(self):
+        team = teamlib.load_team(self.root)
+        team["agents"]["x__build"]["task"] = "t" * 60
+        teamlib.save_team(self.root, team)
+        self.rt.me["children"] = [{"id": self.build, "status": "idle", "title": "b"},
+                                  {"id": "thr_stray", "status": "active", "title": "&stray"}]
+        _, out, _ = self.run_lead(["status"], "")
+        build = next(l for l in out.splitlines() if l.startswith("&x__build"))
+        self.assertIn("t" * 40, build)
+        self.assertNotIn("t" * 41, build)
+        stray = next(l for l in out.splitlines() if l.startswith("(not registered)"))
+        self.assertEqual(stray.split()[2:5], ["thr_stray", "active", "&stray"])
+
+    def test_the_expert_role_is_stronger_tier_in_the_leads_worktree_and_read_only(self):
+        role_file, tier, env, read_only, _ = brieflib.ROLES["expert"]
+        self.assertEqual((role_file, tier, env, read_only), ("expert.md", "stronger", "lead", True))
+        self.assertTrue(os.path.exists(os.path.join(brieflib.REFERENCES, "roles", role_file)))
 
     def test_status_does_not_flag_an_agent_that_sent_its_done_message(self):
         self.idle_children(self.build)

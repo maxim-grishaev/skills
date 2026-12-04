@@ -22,4 +22,4 @@ Read-only everywhere.
 
 ## Final answer
 
-Per check: the verdict first, then the points with file and line.
+Per check: the verdict first, then the points with file and line. For CONFLICTS or GAP, write them in `S/reports/arch__skeptic-NN.md` and tell `&architect` the path yourself: it settles the brief or the design. Then the digest to the Lead (`R/roles/common.md`, "Reaching the Lead"): `--done 'FITS: <brief file>'`, or `--done 'CONFLICTS: <brief file>, report <path>'`.

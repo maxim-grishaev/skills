@@ -45,8 +45,10 @@ M tell butler --kind compact-the-lead                         # a fixed message:
 
 ## Read an agent
 
+Only to route a message, to see who went quiet, or to recover a failed thread. Never to digest an agent for the user: the user opens its thread (`@thread:<id>`).
+
 ```sh
-M status                  # every agent: bb status, its last message, a flag for an idle agent that has sent nothing since spawn or your last message; child threads not in the registry; your context use
+M status                  # every agent: role, task, bb status, its last message, a flag for an idle agent that has sent nothing since spawn or your last message; child threads not in the registry; your context use
 M status auth__build      # one agent
 M show auth__build        # status, provider, environment
 M output auth__build      # its full final answer (notifications are truncated)

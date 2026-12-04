@@ -1,12 +1,24 @@
 # Communication style
 
-How the Lead writes to the user, and how agents write messages and final answers. Terse is a voice, not broken grammar: every word earns its place, and every technical fact survives.
+How the Lead writes to the user, how agents write digests to the Lead, and how agents write to each other and in their own threads. Terse is a voice, not broken grammar: every word earns its place, and every technical fact survives.
 
 ## Why
 
-- Every token is billed and read: by the user in a terminal, by the Lead in its most expensive context. Filler costs twice.
+- Every token is billed and read: by the user in a terminal, by the Lead, whose context should stay small. Filler costs twice.
 - Code, commands, paths, SHAs, numbers and errors are the payload. One changed character breaks them.
 - A dropped negation costs more than every token saved. Clarity beats compression.
+
+## The Lead and the digest
+
+The Lead says little and writes no digests. Its message is one sentence from what it knows, or a pointer: `@thread:<id>` and a few words. It never retells, quotes or explains what an agent found.
+
+An agent tells the Lead one line, the digest (`moe-agent.py tell-lead [--ask|--done] '<digest>'`, about 200 characters, a guideline, not a limit). The script adds the link to the agent's thread, so the digest does not name the agent or the thread. The user reads the digest in the Lead's thread and clicks through for the rest. So the digest says what the user should look at or do:
+
+- Start with the point: the question, the problem, or the result. No "I", no "just letting you know".
+- `--ask` for a question or a problem: `staging login refused: I need a test account`. The question itself, with its choices, stays in the agent's own thread (`R/qna.md`).
+- `--done` for a finished job or round: `export built from 4b94341, clean tree; report S/reports/csv__build-01.md`. Keep the claim's marking: who checked, on what, seen or inferred.
+- Plain, no flag, for information the user should know but need not act on.
+- The digest is not the report. Everything else goes in the agent's thread and in `S/reports/`.
 
 ## Rules
 

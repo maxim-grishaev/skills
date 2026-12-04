@@ -117,7 +117,7 @@ class ShippedTemplatesTest(unittest.TestCase):
 
         team = teamlib.load_team(root)
         agent_rt = FakeRuntime(thread=team["agents"]["t__build"]["thread"], parent="thr_lead")
-        for argv in (["tell", "t__qa"], ["tell-lead"], ["tell-lead", "--done"]):
+        for argv in (["tell", "t__qa"], ["tell-lead", "d"], ["tell-lead", "--ask", "d"], ["tell-lead", "--done", "d"]):
             code, _, err = run_cli(agent_cli, argv + ["--root", root], agent_rt, "hello\n")
             self.assertEqual(code, 0, err)
 

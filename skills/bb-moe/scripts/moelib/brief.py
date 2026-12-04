@@ -29,6 +29,7 @@ ROLES = {
     "qa": ("qa.md", "mid", "builder", False, "the QA gate"),
     "reviewer": ("reviewer.md", "stronger", "builder", True, "the reviewer"),
     "review-skeptic": ("review-skeptic.md", "stronger", "builder", True, "the review-skeptic"),
+    "expert": ("expert.md", "stronger", "lead", True, "the topic expert"),
     "main-qa": ("main-qa.md", "mid", "lead", False, "the work branch's QA gate"),
     "butler": ("butler.md", "mid", "lead", False, "the Lead's scout and integrator"),
     "delivery": ("delivery.md", "mid", "new-worktree", False, "the deliverable builder"),

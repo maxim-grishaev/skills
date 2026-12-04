@@ -375,7 +375,7 @@ def cmd_status(args, rt):
     children = {c["id"]: c["status"] for c in child_list}
     # a failed or unconfirmed send is not a message the Lead got
     messages = [m for m in teamlib.read_messages(root) if m.get("delivery") not in ("failed", "unconfirmed")]
-    rows = [("agent", "thread", "status", "last message from it", "flag")]
+    rows = [("agent", "thread", "role", "task", "status", "last message from it", "flag")]
     for name in names:
         entry = agents[name]
         status = agent_status(rt, entry, children)
@@ -386,12 +386,13 @@ def cmd_status(args, rt):
         flag = "idle, sent nothing" if status == "idle" and not sent else ""
         said = ("%s to %s: %s %s" % (last["time"], last.get("to"), last.get("kind"),
                                       (last.get("first") or "")[:40]) if last else "none")
-        rows.append(("&" + name, entry.get("thread"), status, said, flag))
+        rows.append(("&" + name, entry.get("thread"), entry.get("role") or "", (entry.get("task") or "")[:40],
+                     status, said, flag))
     if not args.name:
         known = {e.get("thread") for e in agents.values()}
         for c in child_list:
             if c["id"] not in known:
-                rows.append(("(not registered)", c["id"], c.get("status") or "unknown",
+                rows.append(("(not registered)", c["id"], "", "", c.get("status") or "unknown",
                              (c.get("title") or "")[:50], ""))
     print_table(rows)
     print(context_line(rt))

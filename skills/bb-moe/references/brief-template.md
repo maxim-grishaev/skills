@@ -6,7 +6,7 @@ A brief carries only what is specific to this agent and task. What a role does, 
 
 ## What `moe-lead.py` writes
 
-- The opening: the agent's name and role, `--task`, your thread ID, that its finished turns do not reach you and how it reaches you (`moe-agent.py tell-lead`), the role files to read, `S` and the weight.
+- The opening: the agent's name and role, `--task`, your thread ID, that its finished turns do not reach you and how it reaches you (`moe-agent.py tell-lead`, a one-line digest), the role files to read, `S` and the weight.
 - After your body: `## Where you work` (the environment by role), `## Limits` (`--start`, `--commit`, `--push`, `--creds`) and `## Team` (your thread, `--works-for`, `--peers`, with their thread IDs from `S/logs/team.json`).
 
 ## Roles
@@ -17,6 +17,7 @@ A brief carries only what is specific to this agent and task. What a role does, 
 | `&debrief__scout` | `scout.md` | mid-tier | your worktree, read-only | first, every job, working for the analyst. Weight in its opening: "not set yet; the Lead sets it after the debrief" |
 | `&architect` | `architect.md` | stronger | your worktree | after the debrief, full jobs, or when the user moves a light job to full for an ADR; stays for the whole job, for later design changes and builders' ADRs |
 | `&arch__skeptic` | `arch-skeptic.md` | stronger | your worktree, read-only | after the user approves the design; stays for the whole job |
+| `&<topic>__expert` | `expert.md` | stronger | your worktree, read-only | when a sub-topic needs an owner for the user's questions: no registered agent covers it. Stays for the whole job; later questions are follow-ups |
 | `&<topic>__scout` | `scout.md` | mid-tier | your worktree, read-only | right before the agent it works for, when you expect that agent to need legwork; or later, when it asks |
 | `&<topic>__build` | `build.md` | mid-tier | new worktree from an exact commit | per topic, first of its group |
 | `&<topic>__qa` | `qa.md` | mid-tier | the builder's environment | when the builder reports "ready for QA" |
@@ -37,17 +38,15 @@ Pipe it to `moe-lead.py brief` on stdin, through a quoted heredoc (`<<'EOF'`).
 
 "<exact quote>"
 
-<Your reading, marked as yours, if you interpreted.>
-
 ## Background
 
-<Only what the agent cannot find itself: the state of the work, earlier agents' findings (paths to logs and reports), decisions made and by whom, known traps. For repo facts, point to them; do not copy them.>
+<Pointers only, no reading of your own: paths to earlier agents' logs and reports, who decided what, as the user or an agent said it. For repo facts, point to them; do not copy them. You have read none of them, so you add no findings.>
 
 Read first: <project agent instructions; full job: `S/design/architecture.md`, task `<topic>` in `S/design/roadmap.md`, its ADRs; light job: `S/reports/debrief.md`; earlier agents' logs with working recipes>.
 
 ## Your task
 
-<What this agent does beyond its role file: the topic, the question, the chore. Where it decides, the default you want, and when to stop and ask instead.>
+<What this agent does beyond its role file: the topic, the question, the chore. The expert decides how; it asks the user in its own thread when it must.>
 
 <What not to touch in the shared worktree, if anything: other agents' processes, build output. `--start` names what it may start: emulator, dev server, URL, port, test account file.>
 
@@ -61,13 +60,14 @@ Read first: <project agent instructions; full job: `S/design/architecture.md`, t
 
 ## Final answer
 
-<The shape you want, if it differs from the role file.>
+<Only if the role file's shape is not enough. The agent's answer goes to the user in its own thread, and to you as a one-line digest.>
 ```
 
 Role-specific parts:
 
 - `&debrief__analyst` and `&debrief__scout`: the request sources (ticket, doc, earlier branches or PRs).
 - Every scout: `--works-for <agent>`. That agent's brief has the scout in `--peers`.
+- `&<topic>__expert`: where to start reading (paths), and the user's first question word for word, if there is one.
 - `&arch__skeptic`: later checks are follow-ups: "Check before dispatch: `S/briefs/<file>`".
 - `&butler`: the work branch's remote (or "no git repo"); the topics and their builders (or "none yet"); `&main__qa` (or "none yet"); the next link after a push (or none); whether it may push.
 - `&main__qa`: the check commands; what it may start.

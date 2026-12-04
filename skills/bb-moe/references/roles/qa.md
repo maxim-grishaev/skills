@@ -27,10 +27,10 @@ D<k>. <title>
 - Baseline: <same on the previous commit? yes / no / not run>
 ```
 
-- A disagreement about the right behaviour, or a question that is not a defect, goes to the Lead at once.
-- A failure in code the change did not touch: run the previous commit as a baseline. The same failure there means an old bug. It does not block; report it to the Lead as a separate defect.
+- A disagreement about the right behaviour, or a question that is not a defect, is the user's call: ask in your own thread, by `R/qna.md`.
+- A failure in code the change did not touch: run the previous commit as a baseline. The same failure there means an old bug. It does not block; report it as a separate defect in your final answer and digest, and the user decides on a new task.
 - Reuse an earlier build only after you check that its inputs (dependencies, config) are unchanged.
 
 ## Final answer
 
-Verdict first: a table of the checks with pass or fail and the evidence path; defects and their state; what you could not check; what you started and stopped.
+Verdict first: a table of the checks with pass or fail and the evidence path; defects and their state; what you could not check; what you started and stopped. The pass goes to the reviewer by `qa-passed`; the Lead gets a digest only when the user is needed (`--ask`) or at the end of your job (`--done`).
